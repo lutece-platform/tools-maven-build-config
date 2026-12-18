@@ -58,6 +58,7 @@ public class PostgresqlRulesTest
 {
     private static final String BUILD_PROPERTIES = "/build-config/ant/build.properties";
     private static final String POSTGRESQL = "postgresql";
+    private static final String HSQLDB = "hsqldb";
     private static final int ONE_MEGABYTE = 1024 * 1024;
     private static final Duration TIME_BOUND = Duration.ofSeconds( 2 );
 
@@ -146,21 +147,35 @@ public class PostgresqlRulesTest
     }
 
     /**
-     * Guard (LUT-36044, LUT-36234) : each PostgreSQL rule, applied alone, stays within a time bound on 1 MB lines without spaces,
-     * such as the hexadecimal images of init_db_document_data_sample.sql. A rule that backtracks on such a line (the former rule
-     * 12, [^ ]+ auto_increment) runs for hours.
+     * Guard (LUT-36044, LUT-36234, LUT-36242) : each PostgreSQL and HSQLDB rule, applied alone, stays within a time bound on 1 MB
+     * lines without spaces, such as the hexadecimal images of init_db_document_data_sample.sql. A rule that backtracks on such a line
+     * (the former rule 12, [^ ]+ auto_increment) runs for hours.
      */
     @Test
     public void testEveryPostgresqlRuleIsLinearOnLongLines( ) throws Exception
     {
+        assertEveryRuleIsLinearOnLongLines( POSTGRESQL );
+    }
+
+    @Test
+    public void testEveryHsqldbRuleIsLinearOnLongLines( ) throws Exception
+    {
+        assertEveryRuleIsLinearOnLongLines( HSQLDB );
+    }
+
+    private static void assertEveryRuleIsLinearOnLongLines( String strDbms ) throws Exception
+    {
         Properties properties = buildProperties( );
-        String strList = properties.getProperty( "regexp." + POSTGRESQL + ".list" );
+        String strList = properties.getProperty( "regexp." + strDbms + ".list" );
         assertNotNull( strList );
 
         String [ ] lines = {
             "x".repeat( ONE_MEGABYTE ),
             ",0x" + "A".repeat( ONE_MEGABYTE ),
             "(" + "0123456789ABCDEF".repeat( ONE_MEGABYTE / 16 ) + ");",
+            "UPDATE core_stylesheet SET source = 0x" + "3c3f786d6c20".repeat( ONE_MEGABYTE / 12 ) + ";",
+            "= ".repeat( ONE_MEGABYTE / 2 ),
+            "=" + " ".repeat( ONE_MEGABYTE ),
             ",".repeat( ONE_MEGABYTE ),
             "=".repeat( ONE_MEGABYTE ),
             "'".repeat( ONE_MEGABYTE ),
@@ -179,26 +194,26 @@ public class PostgresqlRulesTest
             {
                 continue;
             }
-            SqlRegexpHelper single = singleRule( properties, strKey );
+            SqlRegexpHelper single = singleRule( properties, strDbms, strKey );
             for ( String strLine : lines )
             {
                 assertTimeoutPreemptively( TIME_BOUND, ( ) -> single.filter( strLine ),
-                        ( ) -> "rule " + POSTGRESQL + "." + strKey + " on a line starting with " + strLine.substring( 0, 24 ) );
+                        ( ) -> "rule " + strDbms + "." + strKey + " on a line starting with " + strLine.substring( 0, 24 ) );
             }
             nRules++;
         }
         assertFalse( nRules == 0 );
     }
 
-    private static SqlRegexpHelper singleRule( Properties properties, String strIndex ) throws Exception
+    private static SqlRegexpHelper singleRule( Properties properties, String strDbms, String strIndex ) throws Exception
     {
         Properties single = new Properties( );
-        single.setProperty( "regexp." + POSTGRESQL + ".list", strIndex );
-        single.setProperty( "regexp." + POSTGRESQL + "." + strIndex, properties.getProperty( "regexp." + POSTGRESQL + "." + strIndex ) );
-        single.setProperty( "replace." + POSTGRESQL + "." + strIndex, properties.getProperty( "replace." + POSTGRESQL + "." + strIndex, "" ) );
+        single.setProperty( "regexp." + strDbms + ".list", strIndex );
+        single.setProperty( "regexp." + strDbms + "." + strIndex, properties.getProperty( "regexp." + strDbms + "." + strIndex ) );
+        single.setProperty( "replace." + strDbms + "." + strIndex, properties.getProperty( "replace." + strDbms + "." + strIndex, "" ) );
         ByteArrayOutputStream out = new ByteArrayOutputStream( );
         single.store( out, null );
         byte [ ] bytes = out.toByteArray( );
-        return new SqlRegexpHelper( ( ) -> new ByteArrayInputStream( bytes ), POSTGRESQL );
+        return new SqlRegexpHelper( ( ) -> new ByteArrayInputStream( bytes ), strDbms );
     }
 }
