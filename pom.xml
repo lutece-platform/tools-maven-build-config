@@ -47,9 +47,41 @@
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>3.5.0</version>
             </plugin>
+            <plugin>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.3</version>
+            </plugin>
         </plugins>
     </build>
 
+
+    <!-- the tests check the SQL rewriting rules of ant/build.properties with the helper that applies them
+         (plugin-liquibase at startup, the Ant database initialization) -->
+    <dependencies>
+        <dependency>
+            <groupId>fr.paris.lutece.tools</groupId>
+            <artifactId>library-sql-utils</artifactId>
+            <version>2.1.0</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.14.4</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <repositories>
+        <repository>
+            <id>lutece</id>
+            <name>luteceRepository</name>
+            <url>https://dev.lutece.paris.fr/maven_repository</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
 
     <scm>
         <connection>scm:git:https://github.com/lutece-platform/tools-maven-build-config.git</connection>
