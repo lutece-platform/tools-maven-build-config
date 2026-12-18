@@ -155,6 +155,26 @@ public class PostgresqlRulesTest
     }
 
     /**
+     * LUT-36257 : double quotes inside string literals are kept. Real lines of lutece-core (init_db_lutece_core.sql) and plugin-html
+     * (init_db_html.sql).
+     */
+    @Test
+    public void testDoubleQuotesInsideStringLiteralsAreKept( ) throws Exception
+    {
+        SqlRegexpHelper postgresql = helper( POSTGRESQL );
+        String [ ] unchanged = {
+            "INSERT INTO core_admin_security_header (name, value, description) VALUES ('Content-Security-Policy', 'default-src ''self''', "
+                    + "'Directives are \"\"default-src ''self''\"\" by default');",
+            "\t(4, '<p><a class=\"btn btn-primary\" href=\"jsp/admin/AdminLogin.jsp\" target=\"\"><span class=\"fa fa-door-open\">&nbsp;</span></a></p>', 1),",
+        };
+        for ( String strLine : unchanged )
+        {
+            assertEquals( strLine, postgresql.filter( strLine ) );
+        }
+        assertEquals( null, buildProperties( ).getProperty( "regexp." + POSTGRESQL + ".13" ) );
+    }
+
+    /**
      * Guard (LUT-36044, LUT-36234, LUT-36242) : each PostgreSQL and HSQLDB rule, applied alone, stays within a time bound on 1 MB
      * lines without spaces, such as the hexadecimal images of init_db_document_data_sample.sql. A rule that backtracks on such a line
      * (the former rule 12, [^ ]+ auto_increment) runs for hours.
