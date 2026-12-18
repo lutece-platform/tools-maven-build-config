@@ -125,6 +125,14 @@ public class PostgresqlRulesTest
             assertEquals( strLine, postgresql.filter( strLine ) );
         }
 
+        // a line that calls setval or set_config is left as it is, the value before the call too
+        String strSetval = "INSERT INTO t VALUES (1, true); SELECT setval('t_id_seq', 5, false);";
+        assertEquals( strSetval, postgresql.filter( strSetval ) );
+        // several values on one line, with spaces
+        assertEquals( "INSERT INTO t VALUES ( 1 ,0, 1 ),(0,  1);", postgresql.filter( "INSERT INTO t VALUES ( TRUE ,false, true ),(FALSE,  True);" ) );
+        // not a value : left as it is
+        assertEquals( "x = trueish, y = (true_x), 'a,true'", postgresql.filter( "x = trueish, y = (true_x), 'a,true'" ) );
+
         // the setval written by rule 26 keeps its boolean argument
         String strModify = postgresql.filter( "ALTER TABLE t MODIFY id int NOT NULL AUTO_INCREMENT;" );
         assertTrue( strModify.endsWith( "COALESCE(MAX(id), 0) + 1, false) FROM t;" ), strModify );
@@ -181,6 +189,8 @@ public class PostgresqlRulesTest
             "'".repeat( ONE_MEGABYTE ),
             "`".repeat( ONE_MEGABYTE ),
             "true,".repeat( ONE_MEGABYTE / 5 ),
+            "(true),".repeat( ONE_MEGABYTE / 7 ),
+            "= false ".repeat( ONE_MEGABYTE / 8 ),
             "(false".repeat( ONE_MEGABYTE / 6 ),
             "setval(".repeat( ONE_MEGABYTE / 7 ) + ",false)",
             "--precondition-sql-check".repeat( ONE_MEGABYTE / 24 ),
