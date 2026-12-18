@@ -155,23 +155,46 @@ public class PostgresqlRulesTest
     }
 
     /**
-     * LUT-36257 : double quotes inside string literals are kept. Real lines of lutece-core (init_db_lutece_core.sql) and plugin-html
-     * (init_db_html.sql).
+     * LUT-36257, LUT-36258 : double quotes and backquotes inside string literals are kept. Real lines of lutece-core
+     * (init_db_lutece_core.sql, update_db_lutece_core-4.4.0-5.0.0.sql) and plugin-html (init_db_html.sql).
      */
     @Test
-    public void testDoubleQuotesInsideStringLiteralsAreKept( ) throws Exception
+    public void testQuotesInsideStringLiteralsAreKept( ) throws Exception
     {
         SqlRegexpHelper postgresql = helper( POSTGRESQL );
         String [ ] unchanged = {
             "INSERT INTO core_admin_security_header (name, value, description) VALUES ('Content-Security-Policy', 'default-src ''self''', "
                     + "'Directives are \"\"default-src ''self''\"\" by default');",
             "\t(4, '<p><a class=\"btn btn-primary\" href=\"jsp/admin/AdminLogin.jsp\" target=\"\"><span class=\"fa fa-door-open\">&nbsp;</span></a></p>', 1),",
+            "INSERT INTO core_datastore VALUES ('core.advanced_parameters.email_pattern', "
+                    + "'^[\\\\w_.\\\\-!\\\\#$\\\\%\\\\&''\\\\*\\\\+\\\\/\\\\=\\\\?\\\\^\\\\`\\\\}\\\\{\\\\|\\\\~]+@[\\\\w_.\\\\-]+\\\\.[\\\\w]+$');",
         };
         for ( String strLine : unchanged )
         {
             assertEquals( strLine, postgresql.filter( strLine ) );
         }
-        assertEquals( null, buildProperties( ).getProperty( "regexp." + POSTGRESQL + ".13" ) );
+
+        // the backquoted identifiers (rule 23) and the '`' strings (rule 24) are still rewritten
+        assertEquals( "ALTER TABLE t ADD rank INT;", postgresql.filter( "ALTER TABLE t ADD `rank` INT;" ) );
+        assertEquals( "UPDATE t SET c = REPLACE(c, '&#96;', chr(96));", postgresql.filter( "UPDATE t SET c = REPLACE(c, '&#96;', '`');" ) );
+    }
+
+    /**
+     * LUT-36257, LUT-36258 : the PostgreSQL list no longer refers to rules 13 and 14, and every rule of the list is defined.
+     */
+    @Test
+    public void testPostgresqlListHasNoRemovedRule( ) throws Exception
+    {
+        Properties properties = buildProperties( );
+        String [ ] ids = properties.getProperty( "regexp." + POSTGRESQL + ".list" ).split( "," );
+        assertEquals( 29, ids.length );
+        for ( String strId : ids )
+        {
+            assertFalse( "13".equals( strId.trim( ) ) || "14".equals( strId.trim( ) ), strId );
+            assertNotNull( properties.getProperty( "regexp." + POSTGRESQL + "." + strId.trim( ) ), "rule " + strId );
+        }
+        assertEquals( null, properties.getProperty( "regexp." + POSTGRESQL + ".13" ) );
+        assertEquals( null, properties.getProperty( "regexp." + POSTGRESQL + ".14" ) );
     }
 
     /**
