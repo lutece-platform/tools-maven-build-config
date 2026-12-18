@@ -199,6 +199,9 @@ public class KeywordBoundaryRulesTest
         assertEquals( "UPDATE workflow_icon SET file_value='89504E47' WHERE id_icon = 1;",
                 hsqldb.filter( "UPDATE workflow_icon SET file_value=0x89504E47 WHERE id_icon = 1;" ) );
         assertEquals( "INSERT INTO core_file VALUES (1,'3c3f');", hsqldb.filter( "INSERT INTO core_file VALUES (1,0x3c3f);" ) );
+        assertEquals( "INSERT INTO core_physical_file VALUES (125, '3c3f786d6c');",
+                hsqldb.filter( "INSERT INTO core_physical_file VALUES (125, 0x3c3f786d6c);" ) );
+        assertEquals( "INSERT INTO t VALUES ( 'ABCD' ,  'ef01');", hsqldb.filter( "INSERT INTO t VALUES ( 0xABCD ,  0xef01);" ) );
         // not a hexadecimal literal : left as it is
         assertEquals( "UPDATE t SET x = 0, y = 'a = 0xyz' WHERE z = 0x;", hsqldb.filter( "UPDATE t SET x = 0, y = 'a = 0xyz' WHERE z = 0x;" ) );
 
